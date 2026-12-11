@@ -1,5 +1,4 @@
-// Guest (callee). Built once, before the toolset upgrade, against
-// std::experimental::filesystem, and never rebuilt.
+// Guest plugin built against std::experimental::filesystem.
 #define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
 #include <experimental/filesystem>
 #include <cstdio>

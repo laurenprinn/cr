@@ -1,12 +1,9 @@
-# Runs one host against fs_assets_guest.dll, with or without the guest's
+# Runs fs_assets_host.exe against fs_assets_guest.dll, with or without the guest's
 # data file (fs_assets_guest.dat) present.
 #
-#   .\run_demo.ps1 -Build before -Assets present
-#   .\run_demo.ps1 -Build after  -Assets missing
+#   .\run_demo.ps1 -Assets present
+#   .\run_demo.ps1 -Assets missing
 param(
-    [ValidateSet('before', 'after')]
-    [string]$Build = 'after',
-
     [ValidateSet('present', 'missing')]
     [string]$Assets = 'missing'
 )
@@ -14,7 +11,7 @@ param(
 $out = Join-Path $PSScriptRoot 'out'
 $guest = Join-Path $out 'fs_assets_guest.dll'
 $dat = Join-Path $out 'fs_assets_guest.dat'
-$exe = Join-Path $out "host_$($Build)_upgrade.exe"
+$exe = Join-Path $out 'fs_assets_host.exe'
 
 foreach ($f in $guest, $exe) {
     if (-not (Test-Path $f)) {

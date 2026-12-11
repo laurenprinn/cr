@@ -1,6 +1,5 @@
 // Host (caller). cr.h looks up the guest's cr_copy_assets export by name and
-// calls it with fs::path arguments, using whichever fs namespace cr.h was
-// compiled with.
+// calls it with std::experimental::filesystem::path arguments.
 #include <chrono>
 #include <cstdio>
 #include <thread>
@@ -14,10 +13,6 @@ int main(int argc, char *argv[]) {
                      argv[0]);
         return 1;
     }
-
-    std::printf("host: cr.h is using %s\n",
-                CR_USE_STD_FILESYSTEM ? "std::filesystem"
-                                      : "std::experimental::filesystem");
 
     cr_plugin ctx;
     cr_plugin_load(ctx, argv[1]);

@@ -346,29 +346,9 @@ extern "C" struct cr_plugin {
 #include <system_error>            // filesystem errors
 #include <thread>                  // this_thread::sleep_for
 
-// cr was written against std::experimental::filesystem. MSVC 14.52 removed
-// <experimental/filesystem>, so hosts built with it (or any toolset without
-// the header) have to use C++17 std::filesystem instead.
-#if !defined(CR_USE_STD_FILESYSTEM)
-#if defined(__has_include)
-#if __has_include(<experimental/filesystem>)
-#define CR_USE_STD_FILESYSTEM 0
-#else
-#define CR_USE_STD_FILESYSTEM 1
-#endif
-#else
-#define CR_USE_STD_FILESYSTEM 0
-#endif
-#endif
-
-#if CR_USE_STD_FILESYSTEM
-#include <filesystem>
-namespace fs = std::filesystem;
-#else
 #define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
 #include <experimental/filesystem> // fs::path and utils
 namespace fs = std::experimental::filesystem;
-#endif
 
 // Optional guest export, looked up by name in each newly loaded plugin copy.
 // Copies the guest's data files next to the versioned binary cr actually
