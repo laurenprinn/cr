@@ -343,11 +343,33 @@ extern "C" struct cr_plugin {
 
 #include <cassert>                 // assert
 #include <chrono>                  // duration for sleep
-#include <experimental/filesystem> // fs::path and utils
 #include <system_error>            // filesystem errors
 #include <thread>                  // this_thread::sleep_for
 
+// VS 2017 15.7 (MSVC 14.14) added C++17 std::filesystem. Hosts built with it
+// in C++17 mode use std::filesystem; older toolsets (or C++14 mode) keep
+// using std::experimental::filesystem.
+#if !defined(CR_USE_STD_FILESYSTEM)
+#if defined(_MSC_VER) && _MSC_VER >= 1914 && defined(_HAS_CXX17) && _HAS_CXX17
+#define CR_USE_STD_FILESYSTEM 1
+#else
+#define CR_USE_STD_FILESYSTEM 0
+#endif
+#endif
+
+#if CR_USE_STD_FILESYSTEM
+#include <filesystem>
+namespace fs = std::filesystem;
+#else
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
+#include <experimental/filesystem> // fs::path and utils
 namespace fs = std::experimental::filesystem;
+#endif
+
+// Optional guest export, looked up by name in the currently loaded plugin.
+// When present, it is asked whether a changed binary should be loaded now.
+typedef bool (*cr_plugin_should_reload_func)(const fs::path &file,
+                                             fs::file_time_type last_write);
 
 namespace cr_plugin_section_type {
 enum e { state, bss, count };
@@ -761,6 +783,12 @@ static cr_plugin_main_func cr_so_symbol(so_handle handle) {
     return new_main;
 }
 
+static cr_plugin_should_reload_func cr_so_should_reload(so_handle handle) {
+    assert(handle);
+    return (cr_plugin_should_reload_func)GetProcAddress(handle,
+                                                        "cr_should_reload");
+}
+
 static void cr_plat_init() {
 }
 
@@ -1048,6 +1076,11 @@ static cr_plugin_main_func cr_so_symbol(so_handle handle) {
     return new_main;
 }
 
+static cr_plugin_should_reload_func cr_so_should_reload(so_handle handle) {
+    assert(handle);
+    return (cr_plugin_should_reload_func)dlsym(handle, "cr_should_reload");
+}
+
 volatile std::sig_atomic_t cr_signal = 0;
 sigjmp_buf env;
 
@@ -1281,7 +1314,16 @@ static bool cr_plugin_changed(cr_plugin &ctx) {
     auto p = (cr_internal *)ctx.p;
     const auto src = fs::last_write_time(p->fullname);
     const auto cur = p->timestamp;
-    return src > cur;
+    if (!(src > cur)) {
+        return false;
+    }
+    if (p->handle) {
+        auto should_reload = cr_so_should_reload((so_handle)p->handle);
+        if (should_reload) {
+            return should_reload(p->fullname, src);
+        }
+    }
+    return true;
 }
 
 // internal
