@@ -1,7 +1,4 @@
 // Host that hot-reloads fs_reload_guest.dll through cr.h.
-//
-// cr.h uses std::filesystem when built with MSVC 14.14+ in C++17 mode and
-// std::experimental::filesystem otherwise (see CR_USE_STD_FILESYSTEM).
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -16,9 +13,6 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     const int seconds = argc > 2 ? std::atoi(argv[2]) : 5;
-
-    std::printf("host: cr.h is using %s\n",
-                CR_USE_STD_FILESYSTEM ? "std::filesystem" : "std::experimental::filesystem");
 
     cr_plugin ctx;
     cr_plugin_load(ctx, argv[1]);

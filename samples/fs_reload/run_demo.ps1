@@ -1,17 +1,8 @@
-# Runs a host against fs_reload_guest.dll and, after a short delay, updates the
-# DLL's last write time the way a rebuild would, so cr.h asks the guest whether
-# to reload.
-#
-#   .\run_demo.ps1 -Build before   # host built before the upgrade
-#   .\run_demo.ps1 -Build after    # host built after the upgrade
-param(
-    [ValidateSet('before', 'after')]
-    [string]$Build = 'after'
-)
+# Runs fs_reload_host.exe and touches fs_reload_guest.dll to trigger a reload.
 
 $out = Join-Path $PSScriptRoot 'out'
 $guest = Join-Path $out 'fs_reload_guest.dll'
-$exe = Join-Path $out "host_$($Build)_upgrade.exe"
+$exe = Join-Path $out 'fs_reload_host.exe'
 
 foreach ($f in $guest, $exe) {
     if (-not (Test-Path $f)) {

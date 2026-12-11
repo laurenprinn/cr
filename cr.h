@@ -346,25 +346,9 @@ extern "C" struct cr_plugin {
 #include <system_error>            // filesystem errors
 #include <thread>                  // this_thread::sleep_for
 
-// VS 2017 15.7 (MSVC 14.14) added C++17 std::filesystem. Hosts built with it
-// in C++17 mode use std::filesystem; older toolsets (or C++14 mode) keep
-// using std::experimental::filesystem.
-#if !defined(CR_USE_STD_FILESYSTEM)
-#if defined(_MSC_VER) && _MSC_VER >= 1914 && defined(_HAS_CXX17) && _HAS_CXX17
-#define CR_USE_STD_FILESYSTEM 1
-#else
-#define CR_USE_STD_FILESYSTEM 0
-#endif
-#endif
-
-#if CR_USE_STD_FILESYSTEM
-#include <filesystem>
-namespace fs = std::filesystem;
-#else
 #define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
 #include <experimental/filesystem> // fs::path and utils
 namespace fs = std::experimental::filesystem;
-#endif
 
 // Optional guest export, looked up by name in the currently loaded plugin.
 // When present, it is asked whether a changed binary should be loaded now.
