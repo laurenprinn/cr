@@ -343,11 +343,38 @@ extern "C" struct cr_plugin {
 
 #include <cassert>                 // assert
 #include <chrono>                  // duration for sleep
-#include <experimental/filesystem> // fs::path and utils
 #include <system_error>            // filesystem errors
 #include <thread>                  // this_thread::sleep_for
 
+// cr was written against std::experimental::filesystem. MSVC 14.52 removed
+// <experimental/filesystem>, so hosts built with it (or any toolset without
+// the header) have to use C++17 std::filesystem instead.
+#if !defined(CR_USE_STD_FILESYSTEM)
+#if defined(__has_include)
+#if __has_include(<experimental/filesystem>)
+#define CR_USE_STD_FILESYSTEM 0
+#else
+#define CR_USE_STD_FILESYSTEM 1
+#endif
+#else
+#define CR_USE_STD_FILESYSTEM 0
+#endif
+#endif
+
+#if CR_USE_STD_FILESYSTEM
+#include <filesystem>
+namespace fs = std::filesystem;
+#else
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
+#include <experimental/filesystem> // fs::path and utils
 namespace fs = std::experimental::filesystem;
+#endif
+
+// Optional guest export, looked up by name in each newly loaded plugin copy.
+// Copies the guest's data files next to the versioned binary cr actually
+// loads. Reports failure by throwing fs::filesystem_error.
+typedef void (*cr_plugin_copy_assets_func)(const fs::path &plugin_file,
+                                           const fs::path &loaded_file);
 
 namespace cr_plugin_section_type {
 enum e { state, bss, count };
@@ -761,6 +788,16 @@ static cr_plugin_main_func cr_so_symbol(so_handle handle) {
     return new_main;
 }
 
+static cr_plugin_copy_assets_func cr_so_copy_assets(so_handle handle) {
+    assert(handle);
+    return (cr_plugin_copy_assets_func)GetProcAddress(handle,
+                                                      "cr_copy_assets");
+}
+
+static void cr_so_close(so_handle handle) {
+    FreeLibrary(handle);
+}
+
 static void cr_plat_init() {
 }
 
@@ -1048,6 +1085,15 @@ static cr_plugin_main_func cr_so_symbol(so_handle handle) {
     return new_main;
 }
 
+static cr_plugin_copy_assets_func cr_so_copy_assets(so_handle handle) {
+    assert(handle);
+    return (cr_plugin_copy_assets_func)dlsym(handle, "cr_copy_assets");
+}
+
+static void cr_so_close(so_handle handle) {
+    dlclose(handle);
+}
+
 volatile std::sig_atomic_t cr_signal = 0;
 sigjmp_buf env;
 
@@ -1149,6 +1195,26 @@ static bool cr_plugin_load_internal(cr_plugin &ctx, bool rollback) {
             // to the disk, so for now we just sleep a bit, but ideally we
             // may want to report this to the user to deal with it.
             return false;
+        }
+
+        if (!rollback) {
+            auto copy_assets = cr_so_copy_assets(new_dll);
+            if (copy_assets) {
+                bool copied = true;
+                try {
+                    copy_assets(file, new_file);
+                } catch (const fs::filesystem_error &e) {
+                    fprintf(stderr, "Couldn't copy plugin assets: %s\n",
+                            e.what());
+                    copied = false;
+                }
+                // The exception object's destructor lives in the guest, so
+                // only unload it once the handler has finished.
+                if (!copied) {
+                    cr_so_close(new_dll);
+                    return false;
+                }
+            }
         }
 
         if (!cr_plugin_validate_sections(ctx, new_dll, new_file, rollback)) {
